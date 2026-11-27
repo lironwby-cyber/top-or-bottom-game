@@ -707,10 +707,40 @@ body.client .enTog{display:none}
 .enHand{margin:6px 0 10px;font-weight:700;font-size:18px;color:var(--ink)}
 .enHand{text-align:left}
 
-.bclip{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(10,4,20,.72);backdrop-filter:blur(3px)}
-.bclip video{width:min(86vw,72vh);aspect-ratio:1;border-radius:24px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#1b0f2e}
-.bclipX{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));min-height:44px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:#2e1065;font-weight:800}
-@media (prefers-reduced-motion:reduce){.bclip{display:none}}
+/* v7 board actors */
+html.b7on #tokens .tok{visibility:hidden}
+.b7a{position:absolute;width:0;height:0;pointer-events:none;transition:opacity .25s}
+.b7in{position:absolute;left:0;top:0;transform-origin:0 0}
+.b7s{position:absolute;background-repeat:no-repeat;transform-origin:50% 100%}
+.b7in{transform-origin:0 0}
+.b7a .b7in{will-change:transform}
+.b7sh{position:absolute;left:calc(var(--sz,50px)*-.3);top:calc(var(--sz,50px)*-.07);width:calc(var(--sz,50px)*.6);height:calc(var(--sz,50px)*.14);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(20,6,35,.55),rgba(20,6,35,.15) 70%,transparent);box-shadow:0 0 0 2px var(--pc,#fff) inset}
+.b7a.cur .b7sh{animation:b7ring 1.3s infinite}
+@keyframes b7ring{50%{box-shadow:0 0 0 3px var(--pc,#fff) inset,0 0 10px 2px var(--pc,#fff)}}
+.b7bob .b7s{animation:b7bob 2.4s ease-in-out infinite}
+@keyframes b7bob{50%{transform:scale(1.015,.985)}}
+.b7pop{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:2000;white-space:nowrap;animation:b7in .25s ease-out}
+@keyframes b7in{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
+.b7emo{font-size:calc(var(--b7f,17px));filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.b7spin{animation:b7in .25s,b7sp 1s linear infinite}
+@keyframes b7sp{to{rotate:360deg}}
+.b7hand{font-size:22px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.b7bang{font:900 15px/1 system-ui,sans-serif;color:#fff;background:#e11d74;padding:5px 9px;border-radius:12px;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35);rotate:-8deg;animation:b7bang .35s cubic-bezier(.3,1.8,.6,1)}
+@keyframes b7bang{from{scale:.2;opacity:0}to{scale:1;opacity:1}}
+.b7heart{font-size:14px}
+.b7think{font:800 13px/1.2 system-ui,sans-serif;color:#2e1065;background:#fff;padding:7px 11px;border-radius:18px;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translate(-50%,-140%)!important}
+.b7think::after{content:'';position:absolute;left:50%;bottom:-11px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:-6px 9px 0 -2px #fff}
+.b7cloud{font-size:64px;animation:b7cl 1.9s ease-out}
+@keyframes b7cl{0%{scale:.3;opacity:0}20%{scale:1.4;opacity:1}75%{scale:1.6;opacity:1}100%{scale:2;opacity:0}}
+.b7fly{font-size:20px}
+html.tvh .b7emo,body.tv .b7emo{--b7f:34px}
+body.tv .b7bang{font-size:22px}body.tv .b7think{font-size:19px}
+@media (prefers-reduced-motion:reduce){.b7pop{animation:none}.b7bob .b7s,.b7a.cur .b7sh{animation:none}}
+
+.b7sm{font-size:15px}
+html.b7gag .tokCrown{opacity:0;transition:opacity .2s}
+.b7think{transform:translate(-50%,-100%)!important}
 
 /* critic M2: the free skip is always visible */
 .skipB{border-color:#16a34a!important;color:#166534!important}
@@ -2854,16 +2884,170 @@ const _ca=clientApply;clientApply=function(s){_ca.apply(this,arguments);try{enCl
 const _v4w=v4WaitUI;v4WaitUI=function(){_v4w.apply(this,arguments);if(MP.role==='client')try{enClient()}catch(e){}};
 const _orules=openRules;openRules=function(){_orules.apply(this,arguments);if(myLang()==='en'){const m=$('rulesModal');const b=m&&m.querySelector('.rulesBox');if(b&&!b.dataset.en){b.dataset.en='1';b.dataset.he=b.innerHTML;b.innerHTML=I18N_RULES+'<button class="btn full" onclick="$(\'rulesModal\').classList.remove(\'on\')">Close</button>'}}};
 
-/* ===== 3D board clip slot (NOT active: waiting for Liron's approval of the samples) =====
-   boardClip(ev) plays a short pre-rendered clip in a pop-up over the board, lazy-loaded on demand only.
-   ev: 'meet1' | 'meet2' | 'passTop' | 'passBot' | 'meet3' ; the spice follows the MIN level of the players involved. */
+/* ===== legacy clip pop-up slot (kept off; v7 board actors below replace it) ===== */
 const BCLIP_ON=false;
-const BCLIPS={meet1:'img/fx/meet-solid',meet2:'img/fx/meet-bold',passTop:'img/fx/pass-top',passBot:'img/fx/pass-bottom',meet3:'img/fx/meet-verybold'};
-function boardClip(ev,done){done=done||function(){};if(!BCLIP_ON||!BCLIPS[ev]||banim()!=='full'){done();return false}
-  const ov=document.createElement('div');ov.className='bclip';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','אנימציה');
-  ov.innerHTML=`<video playsinline muted preload="none" aria-hidden="true"><source src="${BCLIPS[ev]}.webm" type="video/webm"><source src="${BCLIPS[ev]}.mp4" type="video/mp4"></video><button class="bclipX" aria-label="דלג">⏭ דלג</button>`;
-  document.body.appendChild(ov);const v=ov.querySelector('video');let fin=false;const end=()=>{if(fin)return;fin=true;ov.remove();done()};
-  ov.querySelector('button').onclick=end;v.onended=end;v.onerror=end;setTimeout(end,7000);v.play().catch(end);return true}
+const BCLIPS={};
+function boardClip(ev,done){done=done||function(){};done();return false}
+
+/* ===== v7 board actors: each player is his chosen 3D character standing on the board =====
+   Sprites: img/b7/<char>-<anim>.webp sheets + img/b7/manifest.json (built by vidwork/v7/mksheet.py).
+   Only the two chosen characters are loaded (lazy). A character without a clip for an anim falls back to
+   his full-body still with code-driven squash/stretch ("puppet"), so every pair can play every gag.
+   Moves: square-to-square hops (position is driven in code, so a hop always lands exactly on the square).
+   Gags: on passing / sharing a square. Touch gags only when the pair level is 2+ and touch is allowed;
+   'לא מיני' (level 0) gets only wave/dance. 'low' animation setting or reduced motion: no gags, simple slides.
+   Tap anywhere skips a running gag. */
+const B7_ON=true;
+const B7={m:null,loading:null,act:[null,null],busy:null,anim:[false,false],skip:null};
+function b7Active(){return B7_ON&&typeof S!=='undefined'&&S&&S.ch&&banim()!=='off'}
+function b7Load(){if(B7.m)return Promise.resolve(B7.m);if(!B7.loading)B7.loading=fetch('img/b7/manifest.json').then(r=>r.json()).then(m=>(B7.m=m)).catch(()=>null);return B7.loading}
+function b7Has(c,an){return !!(B7.m&&B7.m.ch[c]&&B7.m.ch[c][an])}
+function b7Sz(){const sq=$('bArea')&&$('bArea').querySelector('.sq');return sq?sq.offsetWidth:50}
+function b7Foot(pos,p,same){const area=$('bArea');const sz=b7Sz();
+  const el=pos<=0?$('startPad'):area.querySelector(`.sq[data-i="${pos}"]`);if(!el)return null;
+  if(pos<=0)return {x:el.offsetLeft+sz*(.55+p*.6),y:el.offsetTop+el.offsetHeight*.92};
+  return {x:el.offsetLeft+el.offsetWidth*(same?(p?0.28:0.72):0.5),y:el.offsetTop+el.offsetHeight*.9}}
+function b7El(p){let a=B7.act[p];if(a&&a.el.isConnected)return a;
+  const el=document.createElement('div');el.className='b7a';el.id='b7a'+p;el.setAttribute('aria-hidden','true');
+  el.innerHTML='<div class="b7sh"></div><div class="b7in"><div class="b7s"></div></div>';$('tokens').appendChild(el);
+  a=B7.act[p]={el,inn:el.querySelector('.b7in'),s:el.querySelector('.b7s'),ch:null,cur:null,i:-1,t0:0,end:null,onF:null};return a}
+function b7Set(a,an){const c=a.ch;const d=B7.m.ch[c][an]||B7.m.ch[c].st;const k=b7Sz()/B7.m.sh;
+  a.cur=Object.assign({an:B7.m.ch[c][an]?an:'st'},d);a.i=-1;
+  const s=a.s.style,cols=d.cols||1,rows=Math.ceil((d.n||1)/cols);
+  s.width=d.w*k+'px';s.height=d.h*k+'px';s.left=(-d.ax*k)+'px';s.top=(-d.ay*k)+'px';
+  s.backgroundImage=`url(img/b7/${d.f})`;s.backgroundSize=`${cols*d.w*k}px ${rows*d.h*k}px`;b7Frame(a,0)}
+function b7Frame(a,i){const d=a.cur;if(i===a.i)return;a.i=i;const k=b7Sz()/B7.m.sh,cols=d.cols||1;
+  a.s.style.backgroundPosition=`${-(i%cols)*d.w*k}px ${-Math.floor(i/cols)*d.h*k}px`}
+/* play an anim; resolves when a 'once'/'hop' anim ends (idle loops forever) */
+function b7Play(p,an,onF){const a=B7.act[p];if(!a||!B7.m)return Promise.resolve();
+  if(a.end){const e=a.end;a.end=null;e()}
+  b7Set(a,an);a.t0=performance.now();a.onF=onF||null;
+  if(a.cur.an==='st'||a.cur.mode==='loop')return Promise.resolve();
+  return new Promise(res=>{a.end=res});}
+function b7Idle(p){const a=B7.act[p];if(!a)return;b7Play(p,b7Has(a.ch,'idle')&&banim()==='full'?'idle':'st');a.inn.classList.toggle('b7bob',!b7Has(a.ch,'idle')&&banim()==='full')}
+function b7Tick(now){for(const a of B7.act){if(!a||!a.cur||!a.cur.n)continue;const d=a.cur;let i=Math.floor((now-a.t0)/1000*d.fps);
+    if(d.mode==='loop')i%=d.n;else if(i>=d.n){i=d.n-1;b7Frame(a,i);if(a.onF)a.onF(1,i,d);const e=a.end;a.end=null;a.onF=null;if(e)e();continue}
+    b7Frame(a,i);if(a.onF)a.onF(i/(d.n-1),i,d)}
+  requestAnimationFrame(b7Tick)}
+requestAnimationFrame(b7Tick);
+function b7Pos(p,x,y){const a=B7.act[p];if(!a)return;a.el.style.left=x+'px';a.el.style.top=y+'px';a.x=x;a.y=y;
+  a.el.style.zIndex=String(10+Math.round(y))}
+function b7Shadow(p){const a=B7.act[p];a.el.style.setProperty('--pc',PC[p]);a.el.style.setProperty('--sz',b7Sz()+'px')}
+/* keep actors on their (shown) squares when idle */
+function b7Sync(){if(!b7Active()){document.documentElement.classList.remove('b7on');return}
+  if(!B7.m){b7Load().then(m=>{if(m)b7Sync()});return}
+  document.documentElement.classList.add('b7on');
+  for(const p of [0,1]){const a=b7El(p);const c=chOk(S.ch[p])?S.ch[p]:'topi';
+    if(a.ch!==c){a.ch=c;b7Idle(p)}b7Shadow(p);if(B7.anim[p])continue;
+    const kz=b7Sz();if(a.cur&&!a.end&&a.kz!==kz){a.kz=kz;b7Set(a,a.cur.an)} /* rescale after resize */
+    const pos=shown[p]===null?S.pos[p]:shown[p],o=shown[1-p]===null?S.pos[1-p]:shown[1-p];
+    const f=b7Foot(pos,p,o===pos&&pos>0);if(f)b7Pos(p,f.x,f.y);a.el.classList.toggle('cur',S.turn===p&&!S.over)}}
+/* --- tiny helpers --- */
+const b7wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);B7.timers=(B7.timers||[]);B7.timers.push([t,r])});
+function b7Anim(el,kf,o){return el.animate?el.animate(kf,Object.assign({duration:400,easing:'ease-out',fill:'none'},o)).finished.catch(()=>{}):Promise.resolve()}
+function b7Pop(x,y,html,cls,ms){const e=document.createElement('div');e.className='b7pop '+(cls||'');e.innerHTML=html;e.style.left=x+'px';e.style.top=y+'px';$('tokens').appendChild(e);setTimeout(()=>e.remove(),ms||1400);return e}
+function b7Head(p){const a=B7.act[p],sz=b7Sz();return {x:a.x,y:a.y-sz*1.3}} /* above the head, never on the face */
+function b7Butt(p){const a=B7.act[p],sz=b7Sz();return {x:a.x,y:a.y-sz*.48}}
+/* --- one hop from square A to B --- */
+function b7Hop(p,from,to,same){const a=B7.act[p];const A=b7Foot(from,p,false),Bf=b7Foot(to,p,same);if(!A||!Bf)return Promise.resolve();
+  const sz=b7Sz();
+  if(banim()!=='full'){b7Pos(p,Bf.x,Bf.y);return b7Anim(a.el,[{transform:`translate(${A.x-Bf.x}px,${A.y-Bf.y}px)`},{transform:'none'}],{duration:160})}
+  if(b7Has(a.ch,'hop')){const air=B7.m.ch[a.ch].hop.air;
+    return b7Play(p,'hop',(t,i)=>{const u=Math.max(0,Math.min(1,(i-air[0]+.5)/(air[1]-air[0]+1)));const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+      b7Pos(p,A.x+(Bf.x-A.x)*e,A.y+(Bf.y-A.y)*e)}).then(()=>{b7Pos(p,Bf.x,Bf.y);b7Idle(p)})}
+  /* puppet hop: anticipation squash, arc, landing squash */
+  b7Pos(p,Bf.x,Bf.y);const dx=A.x-Bf.x,dy=A.y-Bf.y,h=sz*.55;
+  return b7Anim(a.inn,[{transform:`translate(${dx}px,${dy}px) scale(1.12,.86)`,offset:0},{transform:`translate(${dx}px,${dy}px) scale(1.15,.82)`,offset:.15},
+    {transform:`translate(${dx*.5}px,${dy*.5-h}px) scale(.9,1.12)`,offset:.55},{transform:'translate(0,0) scale(1.18,.8)',offset:.85},{transform:'none',offset:1}],{duration:460,easing:'linear'})}
+/* --- gags --- */
+function b7Lv(){try{return cplLv()}catch(e){return 3}}
+function b7TouchOK(){try{return b7Lv()>=2&&catOK(S,['touch'],[0,1])}catch(e){return b7Lv()>=2}}
+const B7G={
+ poke:{kind:'pass',touch:1},slap:{kind:'pass',touch:1},seduce:{kind:'any',lv:1},pkg:{kind:'any',lv:1},
+ bump:{kind:'meet',touch:1},swap:{kind:'meet',touch:1},wave:{kind:'any',lv:0},dance:{kind:'meet',lv:0}};
+function b7PickGag(kind,seed){const L=b7Lv(),T=b7TouchOK();
+  let pool=Object.keys(B7G).filter(k=>{const g=B7G[k];if(g.kind!=='any'&&g.kind!==kind)return false;if(g.touch)return T;return L>=g.lv});
+  if(L>=1)pool=pool.filter(k=>k!=='wave'&&k!=='dance'||pool.length<2);
+  if(B7.force&&pool.includes(B7.force)){const f=B7.force;B7.force=null;return f}
+  return pool.length?pool[Math.abs(seed)%pool.length]:null}
+/* actor (a) does something to receiver (r); both stand on the same square */
+async function b7Gag(g,a,r){const A=B7.act[a],R=B7.act[r],sz=b7Sz(),dir=R.x>A.x?1:-1;
+  const lean=(el,deg,ms)=>b7Anim(el,[{transform:'none'},{transform:`rotate(${deg}deg)`,offset:.4},{transform:`rotate(${deg}deg)`,offset:.7},{transform:'none'}],{duration:ms||700});
+  const jumpR=(hgt)=>b7Anim(R.inn,[{transform:'none'},{transform:`translateY(${-sz*(hgt||.35)}px) scale(.92,1.1)`,offset:.35},{transform:'scale(1.12,.88)',offset:.75},{transform:'none'}],{duration:620});
+  const reactR=async()=>{if(b7Has(R.ch,'swoon')&&g==='seduce'){B7.anim[r]=true;await b7Play(r,'swoon');b7Idle(r);return}
+    const h=b7Head(r);b7Pop(h.x,h.y,g==='seduce'||g==='pkg'?'😍':'😳','b7emo',1500);await jumpR()};
+  const hand=(emo,txt)=>{const b=b7Butt(r);const e=b7Pop(A.x+dir*sz*.15,b.y,`<span>${emo}</span>`,'b7hand',900);
+    b7Anim(e,[{transform:`translate(-50%,-50%) translateX(0) scale(${dir},1)`},{transform:`translate(-50%,-50%) translateX(${(b.x-A.x-dir*sz*.25)}px) scale(${dir*1.3},1.3)`,offset:.6},{transform:`translate(-50%,-50%) translateX(${(b.x-A.x-dir*sz*.25)}px) scale(${dir},1)`}],{duration:560,easing:'ease-in'});
+    setTimeout(()=>{b7Pop(b.x+dir*sz*.5,b.y-sz*.55,txt,'b7bang',1100)},380)};
+  if(g==='poke'){lean(A.inn,dir*14);hand('👉','פּוֹק!');await b7wait(420);await reactR();return}
+  if(g==='slap'){lean(A.inn,dir*-10,500).then(()=>lean(A.inn,dir*18,450));await b7wait(300);hand('🖐️','צְ׳פָּחָה!');await b7wait(460);
+    b7Anim(R.inn,[{transform:'none'},{transform:`translateX(${dir*sz*.12}px) rotate(${dir*12}deg)`,offset:.3},{transform:'none'}],{duration:500});await reactR();return}
+  if(g==='seduce'){B7.anim[a]=true;const an=['kiss','flex','pose'].find(k=>b7Has(A.ch,k));const h=b7Head(a);
+    if(an)b7Play(a,an).then(()=>b7Idle(a));else b7Anim(A.inn,[0,1,2,3,4].map(i=>({transform:`rotate(${i%2?dir*7:-dir*7}deg) translateX(${i%2?dir*3:0}px)`})).concat([{transform:'none'}]),{duration:1400,easing:'ease-in-out'});
+    b7Pop(h.x,h.y,'😘','b7emo',1300);
+    for(let i=0;i<4;i++)setTimeout(()=>{const e=b7Pop(A.x,A.y-sz*1.15,'💕','b7heart',1300);b7Anim(e,[{transform:'translate(-50%,-50%)'},{transform:`translate(calc(-50% + ${R.x-A.x}px),calc(-50% - ${sz*.35}px)) scale(1.3)`}],{duration:1100,easing:'ease-out'})},300+i*220);
+    await b7wait(900);await reactR();await b7wait(an?600:200);return}
+  if(g==='pkg'){const h=b7Head(a);b7Pop(h.x,h.y,'👀','b7emo',1400);lean(A.inn,dir*8,1300);await b7wait(700);
+    b7Pop(h.x,h.y,'<b>😏 בוא אחריי</b>','b7think',2000);
+    const e=b7Pop(A.x-dir*sz*.3,A.y-sz*.6,'☝️','b7hand b7sm',1600);b7Anim(e,[{transform:'translate(-50%,-50%) rotate(0deg)'},{transform:'translate(-50%,-50%) rotate(-35deg)'},{transform:'translate(-50%,-50%) rotate(0deg)'},{transform:'translate(-50%,-50%) rotate(-35deg)'}],{duration:1200});
+    await b7wait(600);const hr=b7Head(r);b7Pop(hr.x,hr.y,'😳','b7emo',1500);
+    await b7Anim(R.inn,[{transform:'none'},{transform:`translate(${-dir*sz*.18}px,${-sz*.25}px)`,offset:.3},{transform:`translateX(${-dir*sz*.18}px)`,offset:.5},{transform:`translateX(${-dir*sz*.18}px)`,offset:.8},{transform:'none'}],{duration:1100});return}
+  if(g==='bump'){await b7Anim(A.inn,[{transform:'none'},{transform:`translateX(${-dir*sz*.12}px) rotate(${-dir*8}deg)`,offset:.45},{transform:`translateX(${dir*sz*.1}px) rotate(${dir*16}deg)`,offset:.7},{transform:'none'}],{duration:560});
+    const b=b7Butt(r);b7Pop((A.x+R.x)/2,b.y-sz*.9,'בּוּם! 💥','b7bang',1100);
+    const K=B7.bump;if(!K||K.to===K.from){await reactR();return}
+    /* knocked: a short hop of the bumped character onto the next square (the move itself was already applied in b7RunGag) */
+    await b7Anim(R.inn,[{transform:'none'},{transform:`translateX(${dir*sz*.1}px) rotate(${dir*14}deg)`,offset:.4},{transform:'none'}],{duration:300});
+    await b7Hop(r,K.from,K.to,S.pos[a]===K.to);const hh=b7Head(r);b7Pop(hh.x,hh.y,'💫','b7emo b7spin',1600);
+    if(b7Has(R.ch,'faint')){await b7Play(r,'faint');b7Idle(r)}else await b7Anim(R.inn,[{transform:'rotate(-6deg)'},{transform:'rotate(6deg)'},{transform:'rotate(-4deg)'},{transform:'none'}],{duration:900});
+    return}
+  if(g==='swap'){const mid={x:(A.x+R.x)/2,y:A.y-sz*.5};const c=b7Pop(mid.x,mid.y,'💨','b7cloud',1900);
+    ['👕','👖','🩳','👟','🧢','🧦'].forEach((e,i)=>setTimeout(()=>{const x=b7Pop(mid.x,mid.y,e,'b7fly',900);b7Anim(x,[{transform:'translate(-50%,-50%)'},{transform:`translate(calc(-50% + ${(i%2?1:-1)*sz*(.4+i*.08)}px),calc(-50% - ${sz*(.5+(i%3)*.2)}px)) rotate(${i*70}deg)`}],{duration:800})},150+i*160));
+    await b7wait(500);A.el.style.opacity=R.el.style.opacity='0';await b7wait(800);
+    const ax=A.x;b7Pos(a,R.x,R.y);b7Pos(r,ax,A.y);A.el.style.opacity=R.el.style.opacity='';
+    b7Pop(mid.x,mid.y-sz*.6,'<b>רגע… של מי החולצה הזאת? 🙈</b>','b7think',1800);await b7wait(900);
+    const ax2=A.x;b7Pos(a,R.x,R.y);b7Pos(r,ax2,R.y);return}
+  if(g==='wave'){const h=b7Head(a);b7Pop(h.x,h.y,'👋','b7emo',1200);await lean(A.inn,dir*6,600);const hr=b7Head(r);b7Pop(hr.x,hr.y,'👋😄','b7emo',1200);await b7wait(500);return}
+  if(g==='dance'){const k=[0,1,2,3,4,5].map(i=>({transform:`rotate(${i%2?8:-8}deg) translateY(${i%2?-sz*.08:0}px)`})).concat([{transform:'none'}]);
+    b7Pop((A.x+R.x)/2,A.y-sz*1.1,'🎶','b7emo',1600);b7Anim(A.inn,k,{duration:1300});await b7Anim(R.inn,k,{duration:1300,delay:120});return}}
+async function b7RunGag(kind,mover,seed){if(banim()!=='full'||(typeof MP!=='undefined'&&MP.role==='client'&&false))return;
+  const g=b7PickGag(kind,seed);if(!g)return;const o=1-mover;B7.bump=g==='bump'?b7BumpMove(o):null;
+  /* who acts: passing/arriving player acts on the one already there */
+  B7.anim[0]=B7.anim[1]=true;const pos=shown[mover];
+  const c=b7Foot(pos,mover,false),sz0=b7Sz(),sd=(S.pos[o]===pos&&o===0)||mover===1?1:-1;b7Pos(mover,c.x-sd*sz0*.34,c.y);b7Pos(o,c.x+sd*sz0*.34,c.y); /* spread apart for the gag: no limb overlap */
+  document.documentElement.classList.add('b7gag');B7.last=g;
+  const skip=new Promise(r=>{B7.skip=r});const tap=()=>B7.skip&&B7.skip();setTimeout(()=>document.addEventListener('pointerdown',tap,{once:true}),50);
+  await Promise.race([b7Gag(g,mover,o).catch(()=>{}),skip,b7wait(6000)]);
+  document.removeEventListener('pointerdown',tap);B7.skip=null;document.documentElement.classList.remove('b7gag');
+  for(const p of [0,1]){const a=B7.act[p];a.el.style.opacity='';a.inn.getAnimations&&a.inn.getAnimations().forEach(x=>x.cancel());b7Idle(p)}
+  if(B7.bump){shown[B7.bump.q]=S.pos[B7.bump.q];B7.bump=null}
+  B7.anim[0]=B7.anim[1]=false;B7.count=(B7.count||0)+1;b7Sync()}
+/* butt-bump rule (couple board, approved by Liron 27/11): the bumped player really moves exactly one square forward.
+   Never onto the finish (36): a player on 35 just wobbles. The landing square's special effect (up/down/gate/etc.) does NOT fire:
+   only the player whose turn it is triggers squares. Host-only state change (phones in a room get it via sync). */
+function b7BumpMove(q){const from=S.pos[q],to=from>=1&&from<35?from+1:from;const K={q,from,to};
+  if(to!==from&&!(typeof MP!=='undefined'&&MP.role==='client')){S.pos[q]=to;S.log=(S.log||'')+` · 💥 ${esc(S.names[q])} קיבל נגיחת טוסיק ועף משבצת קדימה (${to})`;try{$('log').innerHTML=S.log;save()}catch(e){}}
+  return K}
+/* hop chain for one move; gags fire when passing (landing on the other's square mid-move) or sharing the final square */
+async function b7Move(p,from,to){B7.anim[p]=true;const dir=to>from?1:-1;let s=from;const seed=(from*37+to*11+((S.st&&S.st.cards)||0)*7);
+  while(s!==to){const n=s+dir,o=S.pos[1-p],same=n===o&&n>0;await b7Hop(p,s,n,same);s=n;shown[p]=s;
+    if(n===o&&n>0&&dir>0&&banim()==='full'){B7.anim[p]=false;await b7RunGag(n===to?'meet':'pass',p,seed+n);B7.anim[p]=true}}
+  B7.anim[p]=false;b7Sync()}
+/* hook the board: tokens -> actors */
+const _b7place=placeTokens;placeTokens=function(){
+  if(!b7Active()){document.documentElement.classList.remove('b7on');return _b7place.apply(this,arguments)}
+  if(!B7.m){b7Load().then(m=>{if(m)placeTokens();else{B7_OFF_FAIL=1}});return _b7place.apply(this,arguments)}
+  b7Sync();const jobs=[];
+  for(const p of [0,1]){const target=S.pos[p];
+    if(shown[p]===null||Math.abs(target-shown[p])>8||B7.anim[p]){if(!B7.anim[p])shown[p]=target;continue}
+    if(shown[p]===target)continue;clearTimeout(hopT[p]);jobs.push(b7Move(p,shown[p],target))}
+  if(jobs.length){const prev=B7.busy;B7.busy=Promise.all(jobs).then(()=>{if(B7.busy===cur)B7.busy=null;layoutTok()});const cur=B7.busy}
+  layoutTok()};
+let B7_OFF_FAIL=0;
+const _b7layout=layoutTok;layoutTok=function(){_b7layout.apply(this,arguments);try{b7Sync();b7Crown()}catch(e){}};
+function b7Crown(){if(!document.documentElement.classList.contains('b7on'))return;for(const p of [0,1]){const c=$('crw'+p),a=B7.act[p];if(!c||!a)continue;c.style.left=a.x+'px';c.style.top=(a.y-b7Sz()*1.12)+'px'}}
+/* the card waits for the hops + gag to finish */
+const _b7land=land;land=function(p,to,from){if(B7.busy){const b=B7.busy;b.then(()=>_b7land(p,S.pos[p],from));return}return _b7land(p,to,from)};
+window.addEventListener('resize',()=>{try{b7Sync()}catch(e){}});
 
 /* v6 critic round 1 — M3 heat follows game length, guaranteed 🌋 / special cards; M8 tile long-press; M9 TV gear */
 /* M3: the heat ramp reaches "hot" at about 55% of the chosen game length (short games heat up faster) */
