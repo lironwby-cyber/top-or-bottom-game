@@ -741,6 +741,13 @@ body.tv .b7bang{font-size:22px}body.tv .b7think{font-size:19px}
 .b7sm{font-size:15px}
 html.b7gag .tokCrown{opacity:0;transition:opacity .2s}
 .b7think{transform:translate(-50%,-100%)!important}
+/* hotfix P1#2: actors + their pop-ups live inside the board layer; every card, sheet, rules and settings overlay is above them */
+#tokens{isolation:isolate}
+
+/* B2: shy wiggle while standing in underwear after the outfit mix-up */
+.b7shy{animation:b7shy .5s ease-in-out infinite alternate;transform-origin:50% 100%}
+@keyframes b7shy{from{transform:rotate(-3deg) scale(1,.98)}to{transform:rotate(3deg) scale(1,1.01)}}
+@media (prefers-reduced-motion:reduce){.b7shy{animation:none}}
 
 /* critic M2: the free skip is always visible */
 .skipB{border-color:#16a34a!important;color:#166534!important}
@@ -820,6 +827,14 @@ html[data-theme=dark]{--z1a:#7fb9de;--z1b:#5aa0cc;--z1t:#04182a;--z2a:#e3b05a;--
 .z1{--zc:#56b4e9;--zt:#064063}.z2{--zc:#f0a000;--zt:#7a3a00}.z3{--zc:#4c1d95;--zt:#4c1d95}
 html[data-theme=dark] .z1{color:#8fd0f5}html[data-theme=dark] .z2{color:#ffc95c}html[data-theme=dark] .z3{color:#c9b6ff}
 .sq.tL{box-shadow:0 .6cqw 1.4cqw rgba(60,30,90,.16),inset 0 0 0 .7cqw #0072b2}
+
+/* hotfix P1#4: red button in the flow (see js/60-hotfix.js) */
+.safeSlot{display:flex;justify-content:center;margin:14px 0 calc(10px + env(safe-area-inset-bottom))}
+.safe.inl{position:static;box-shadow:0 4px 12px rgba(214,31,60,.3),0 0 0 3px #fff}
+body:has(.modal.on) .safe.inl.on{position:fixed}
+/* hotfix P1#5: dark-mode square labels on a dark chip (>=4.5:1 on every zone; zone colours + patterns unchanged) */
+html[data-theme=dark] .sq .lb{color:#fff;background:rgba(18,8,32,.82);border-radius:6px;padding:1px 5px;text-shadow:none}
+@media (min-width:820px) and (orientation:landscape){html:not(.tvh) #sGame .safeSlot{grid-column:2;grid-row:7;margin-top:8px}}
 
 </style>
 </head>
@@ -1194,7 +1209,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function idxs(f){return CARDS.map((c,i)=>[c,i]).filter(([c])=>f(c)).map(([,i])=>i)}
 function zoneOf(p){return p<=12?1:p<=24?2:3}
 function curScreen(){const s=document.querySelector('.screen.on');return s?s.id:''}
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');$('safe').classList.toggle('on',id==='sGame'||id==='sParty');window.scrollTo(0,0);if(id==='sGame')requestAnimationFrame(layoutTok);if(id==='sWin'||id==='sPEnd'){confetti();chime();buzz([60,40,60,40,160])}else{const cf=document.querySelector('.confetti');if(cf)cf.remove()}}
+function show(id){try{toast.q=[];clearInterval(toast.w);toast.w=0;$('toast').classList.remove('on')}catch(e){}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');$('safe').classList.toggle('on',id==='sGame'||id==='sParty');window.scrollTo(0,0);if(id==='sGame')requestAnimationFrame(layoutTok);if(id==='sWin'||id==='sPEnd'){confetti();chime();buzz([60,40,60,40,160])}else{const cf=document.querySelector('.confetti');if(cf)cf.remove()}}
 function save(){try{localStorage.setItem('tob_state',JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function initial(n){const s=String(n).trim();return esc(Array.from(s)[0]||'?')}
@@ -1401,11 +1416,17 @@ function endTurn(keepLog){
   if(S.skip[n]){S.skip[n]=0;S.log+=` · ⏸ ${esc(S.names[n])} מדלג על התור (ומעסה בינתיים 😉)`;n=1-n}
   S.turn=n;render();save();busy=false;
 }
+/* win prizes when the pair level is below the explicit fantasies: [min level, text, categories] */
+const WINFB=[[0,'אתה בוחר את המשקה הבא, והמפסיד מכין ומגיש אותו'],[0,'המפסיד מחמיא לך דקה שלמה בלי לחזור על עצמו'],[0,'אתה בוחר את הסרט או הסדרה הבאה, בלי ויכוחים'],[0,'המפסיד שר לך שיר לבחירתך, עם תנועות'],
+ [1,'המפסיד עושה לך עיסוי כתפיים או כפות רגליים של 5 דקות',['touch']],[1,'ריקוד סלואו צמוד לשיר שאתה בוחר'],[2,'נשיקה ארוכה במקום שאתה בוחר (שפתיים, צוואר, אוזן)',['kiss']]];
 function win(p){
   $('modal').classList.remove('on');S.over=true;S.pos[p]=36;save();busy=false;
   $('winName').textContent=S.names[p];
-  const f=shuffle(idxs(c=>c.z===4)).slice(0,2);
-  $('fants').innerHTML=f.map(i=>`<div class="fant" onclick="document.querySelectorAll('.fant').forEach(e=>e.classList.remove('sel'));this.classList.add('sel')">👑 ${esc(CARDS[i].x)}</div>`).join('')+
+  /* hotfix P1#1: the prize list obeys the pair's min level / 'לא מיני' and categories exactly like cards */
+  const fx=shuffle(idxs(c=>c.z===4&&cardOKFor(S,c,[0,1]))).slice(0,2).map(i=>CARDS[i].x);
+  if(fx.length<2){const L=pairLv(S,0,1);const alt=shuffle(WINFB.filter(w=>w[0]<=L&&(!w[2]||catOK(S,w[2],[0,1])))).sort((a,b)=>b[0]-a[0]).map(w=>w[1]);for(const x of alt){if(fx.length>=2)break;if(!fx.includes(x))fx.push(x)}}
+  {const bx=document.querySelector('#sWin > .box');if(bx){if(!bx.dataset.t0)bx.dataset.t0=bx.textContent;bx.textContent=pairLv(S,0,1)>=3?bx.dataset.t0:'המנצח בוחר אחד משני פרסים. המפסיד מגשים אותו, הלילה או בתאריך שקובעים עכשיו.'}}
+  $('fants').innerHTML=fx.map(x=>`<div class="fant" onclick="document.querySelectorAll('.fant').forEach(e=>e.classList.remove('sel'));this.classList.add('sel')">👑 ${esc(x)}</div>`).join('')+
    `<div class="small" style="margin:8px 0">${esc(S.names[1-p])} מגשים את מה שנבחר. גבולות הערב עדיין בתוקף.</div>`;
   $('wSum').innerHTML=coupleSummary(p);
   show('sWin');fxPlay('cheers',{t:'👑 '+S.names[p]+' ניצח!'});
@@ -2301,7 +2322,7 @@ function unsetAsk(k){if(!P||P.askedSet)return;P.askedSet=true;pSave();const d=do
 function startGame(){
   const n1=$('n1').value.trim()||'שחקן 1', n2=$('n2').value.trim()||'שחקן 2';
   if(norm(n1)===norm(n2)){alert('לשניכם אותו שם 🙂 תוסיפו אות או אימוג׳י');return}
-  const un=unsetNames([n1,n2]);if(un.length)setTimeout(()=>toast(`🔒 ${un.length>1?'לא בחרתם':'אחד מכם לא בחר'} רמה: 🔥 נועז כברירת מחדל. משנים ב״🔒 שלי״`),400);
+  const un=unsetNames([n1,n2]);if(un.length)setTimeout(()=>{if(!S||S.over)return;S.log=(S.log?S.log+'<br>':'')+`🔒 ${un.length>1?'לא בחרתם':'אחד מכם לא בחר'} רמה: 🔥 נועז כברירת מחדל. משנים ב״🔒 שלי״`;const l=$('log');if(l)l.innerHTML=S.log;save()},400); /* hotfix P1#6: in the log, not a bubble over the finish row */
   const sp=+$('startZone').value;
   S={v:6,exp:COUPLE_EXP,names:[n1,n2],pos:[sp,sp],pass:[3,3],top:+$('firstTop').value,turn:0,skip:[0,0],
      decks:{1:shuffle(idxs(c=>c.z===1)),2:shuffle(idxs(c=>c.z===2)),3:shuffle(idxs(c=>c.z===3)),0:shuffle(idxs(c=>c.z===0))},
@@ -2915,6 +2936,8 @@ function b7Set(a,an){const c=a.ch;const d=B7.m.ch[c][an]||B7.m.ch[c].st;const k=
   a.cur=Object.assign({an:B7.m.ch[c][an]?an:'st'},d);a.i=-1;
   const s=a.s.style,cols=d.cols||1,rows=Math.ceil((d.n||1)/cols);
   s.width=d.w*k+'px';s.height=d.h*k+'px';s.left=(-d.ax*k)+'px';s.top=(-d.ay*k)+'px';
+  /* B2: gag clips are drawn facing screen-right; mirror around the feet anchor when the partner is on the left */
+  s.transformOrigin=(d.ax*k)+'px 0';s.transform=a.flip&&B7G_CLIP[a.cur.an]?'scaleX(-1)':'';
   s.backgroundImage=`url(img/b7/${d.f})`;s.backgroundSize=`${cols*d.w*k}px ${rows*d.h*k}px`;b7Frame(a,0)}
 function b7Frame(a,i){const d=a.cur;if(i===a.i)return;a.i=i;const k=b7Sz()/B7.m.sh,cols=d.cols||1;
   a.s.style.backgroundPosition=`${-(i%cols)*d.w*k}px ${-Math.floor(i/cols)*d.h*k}px`}
@@ -2924,6 +2947,10 @@ function b7Play(p,an,onF){const a=B7.act[p];if(!a||!B7.m)return Promise.resolve(
   b7Set(a,an);a.t0=performance.now();a.onF=onF||null;
   if(a.cur.an==='st'||a.cur.mode==='loop')return Promise.resolve();
   return new Promise(res=>{a.end=res});}
+const B7G_CLIP={poke:1,slap:1,bump:1,react:1};
+function b7PlayF(p,an,dir,onF){const a=B7.act[p];if(a)a.flip=dir<0;return b7Play(p,an,onF)}
+/* preload this pair's gag sheets so the first gag never flashes empty */
+function b7Pre(c){if(!B7.m||!B7.m.ch[c]||(B7.pre=B7.pre||{})[c])return;B7.pre[c]=1;for(const an of ['poke','slap','bump','react','uw']){const d=B7.m.ch[c][an];if(d){const i=new Image();i.src='img/b7/'+d.f}}}
 function b7Idle(p){const a=B7.act[p];if(!a)return;b7Play(p,b7Has(a.ch,'idle')&&banim()==='full'?'idle':'st');a.inn.classList.toggle('b7bob',!b7Has(a.ch,'idle')&&banim()==='full')}
 function b7Tick(now){for(const a of B7.act){if(!a||!a.cur||!a.cur.n)continue;const d=a.cur;let i=Math.floor((now-a.t0)/1000*d.fps);
     if(d.mode==='loop')i%=d.n;else if(i>=d.n){i=d.n-1;b7Frame(a,i);if(a.onF)a.onF(1,i,d);const e=a.end;a.end=null;a.onF=null;if(e)e();continue}
@@ -2938,7 +2965,7 @@ function b7Sync(){if(!b7Active()){document.documentElement.classList.remove('b7o
   if(!B7.m){b7Load().then(m=>{if(m)b7Sync()});return}
   document.documentElement.classList.add('b7on');
   for(const p of [0,1]){const a=b7El(p);const c=chOk(S.ch[p])?S.ch[p]:'topi';
-    if(a.ch!==c){a.ch=c;b7Idle(p)}b7Shadow(p);if(B7.anim[p])continue;
+    if(a.ch!==c){a.ch=c;b7Idle(p)}b7Shadow(p);if(banim()==='full')b7Pre(c);if(B7.anim[p])continue;
     const kz=b7Sz();if(a.cur&&!a.end&&a.kz!==kz){a.kz=kz;b7Set(a,a.cur.an)} /* rescale after resize */
     const pos=shown[p]===null?S.pos[p]:shown[p],o=shown[1-p]===null?S.pos[1-p]:shown[1-p];
     const f=b7Foot(pos,p,o===pos&&pos>0);if(f)b7Pos(p,f.x,f.y);a.el.classList.toggle('cur',S.turn===p&&!S.over)}}
@@ -2975,10 +3002,18 @@ async function b7Gag(g,a,r){const A=B7.act[a],R=B7.act[r],sz=b7Sz(),dir=R.x>A.x?
   const lean=(el,deg,ms)=>b7Anim(el,[{transform:'none'},{transform:`rotate(${deg}deg)`,offset:.4},{transform:`rotate(${deg}deg)`,offset:.7},{transform:'none'}],{duration:ms||700});
   const jumpR=(hgt)=>b7Anim(R.inn,[{transform:'none'},{transform:`translateY(${-sz*(hgt||.35)}px) scale(.92,1.1)`,offset:.35},{transform:'scale(1.12,.88)',offset:.75},{transform:'none'}],{duration:620});
   const reactR=async()=>{if(b7Has(R.ch,'swoon')&&g==='seduce'){B7.anim[r]=true;await b7Play(r,'swoon');b7Idle(r);return}
-    const h=b7Head(r);b7Pop(h.x,h.y,g==='seduce'||g==='pkg'?'😍':'😳','b7emo',1500);await jumpR()};
+    const h=b7Head(r);b7Pop(h.x,h.y,g==='seduce'||g==='pkg'?'😍':'😳','b7emo',1500);
+    if(b7Has(R.ch,'react')&&g!=='seduce'&&g!=='pkg'){B7.anim[r]=true;await b7PlayF(r,'react',-dir);b7Idle(r);return}
+    await jumpR()};
+  /* B2: the actor's own hand (clip) instead of the emoji hand; the bang + reaction fire on the contact frame */
+  const actor=(an,txt)=>new Promise(res=>{let hit=false;const d=B7.m.ch[A.ch][an];B7.anim[a]=true;
+    b7PlayF(a,an,dir,(t,i)=>{if(!hit&&i>=(d.hit||0)){hit=true;const b=b7Butt(r);b7Pop(b.x+dir*sz*.5,b.y-sz*.55,txt,'b7bang',1100);res()}}).then(()=>{b7Idle(a);if(!hit){hit=true;res()}})});
   const hand=(emo,txt)=>{const b=b7Butt(r);const e=b7Pop(A.x+dir*sz*.15,b.y,`<span>${emo}</span>`,'b7hand',900);
     b7Anim(e,[{transform:`translate(-50%,-50%) translateX(0) scale(${dir},1)`},{transform:`translate(-50%,-50%) translateX(${(b.x-A.x-dir*sz*.25)}px) scale(${dir*1.3},1.3)`,offset:.6},{transform:`translate(-50%,-50%) translateX(${(b.x-A.x-dir*sz*.25)}px) scale(${dir},1)`}],{duration:560,easing:'ease-in'});
     setTimeout(()=>{b7Pop(b.x+dir*sz*.5,b.y-sz*.55,txt,'b7bang',1100)},380)};
+  if(g==='poke'&&b7Has(A.ch,'poke')){await actor('poke','פּוֹק!');await reactR();await b7wait(300);return}
+  if(g==='slap'&&b7Has(A.ch,'slap')){await actor('slap','צְ׳פָּחָה!');
+    b7Anim(R.inn,[{transform:'none'},{transform:`translateX(${dir*sz*.12}px) rotate(${dir*12}deg)`,offset:.3},{transform:'none'}],{duration:500});await reactR();await b7wait(300);return}
   if(g==='poke'){lean(A.inn,dir*14);hand('👉','פּוֹק!');await b7wait(420);await reactR();return}
   if(g==='slap'){lean(A.inn,dir*-10,500).then(()=>lean(A.inn,dir*18,450));await b7wait(300);hand('🖐️','צְ׳פָּחָה!');await b7wait(460);
     b7Anim(R.inn,[{transform:'none'},{transform:`translateX(${dir*sz*.12}px) rotate(${dir*12}deg)`,offset:.3},{transform:'none'}],{duration:500});await reactR();return}
@@ -2992,7 +3027,8 @@ async function b7Gag(g,a,r){const A=B7.act[a],R=B7.act[r],sz=b7Sz(),dir=R.x>A.x?
     const e=b7Pop(A.x-dir*sz*.3,A.y-sz*.6,'☝️','b7hand b7sm',1600);b7Anim(e,[{transform:'translate(-50%,-50%) rotate(0deg)'},{transform:'translate(-50%,-50%) rotate(-35deg)'},{transform:'translate(-50%,-50%) rotate(0deg)'},{transform:'translate(-50%,-50%) rotate(-35deg)'}],{duration:1200});
     await b7wait(600);const hr=b7Head(r);b7Pop(hr.x,hr.y,'😳','b7emo',1500);
     await b7Anim(R.inn,[{transform:'none'},{transform:`translate(${-dir*sz*.18}px,${-sz*.25}px)`,offset:.3},{transform:`translateX(${-dir*sz*.18}px)`,offset:.5},{transform:`translateX(${-dir*sz*.18}px)`,offset:.8},{transform:'none'}],{duration:1100});return}
-  if(g==='bump'){await b7Anim(A.inn,[{transform:'none'},{transform:`translateX(${-dir*sz*.12}px) rotate(${-dir*8}deg)`,offset:.45},{transform:`translateX(${dir*sz*.1}px) rotate(${dir*16}deg)`,offset:.7},{transform:'none'}],{duration:560});
+  if(g==='bump'){if(b7Has(A.ch,'bump')){B7.anim[a]=true;const d=B7.m.ch[A.ch].bump;await new Promise(res=>{let h=0;b7PlayF(a,'bump',dir,(t,i)=>{if(!h&&i>=(d.hit||0)){h=1;res()}}).then(()=>{b7Idle(a);if(!h)res()})})}
+    else await b7Anim(A.inn,[{transform:'none'},{transform:`translateX(${-dir*sz*.12}px) rotate(${-dir*8}deg)`,offset:.45},{transform:`translateX(${dir*sz*.1}px) rotate(${dir*16}deg)`,offset:.7},{transform:'none'}],{duration:560});
     const b=b7Butt(r);b7Pop((A.x+R.x)/2,b.y-sz*.9,'בּוּם! 💥','b7bang',1100);
     const K=B7.bump;if(!K||K.to===K.from){await reactR();return}
     /* knocked: a short hop of the bumped character onto the next square (the move itself was already applied in b7RunGag) */
@@ -3004,6 +3040,13 @@ async function b7Gag(g,a,r){const A=B7.act[a],R=B7.act[r],sz=b7Sz(),dir=R.x>A.x?
     ['👕','👖','🩳','👟','🧢','🧦'].forEach((e,i)=>setTimeout(()=>{const x=b7Pop(mid.x,mid.y,e,'b7fly',900);b7Anim(x,[{transform:'translate(-50%,-50%)'},{transform:`translate(calc(-50% + ${(i%2?1:-1)*sz*(.4+i*.08)}px),calc(-50% - ${sz*(.5+(i%3)*.2)}px)) rotate(${i*70}deg)`}],{duration:800})},150+i*160));
     await b7wait(500);A.el.style.opacity=R.el.style.opacity='0';await b7wait(800);
     const ax=A.x;b7Pos(a,R.x,R.y);b7Pos(r,ax,A.y);A.el.style.opacity=R.el.style.opacity='';
+    /* B2: a real outfit mix-up: both stand there in their underwear (boxers max), blushing, then the clothes fly back */
+    const uw=b7Has(A.ch,'uw')&&b7Has(R.ch,'uw');
+    if(uw){for(const p of [a,r]){B7.anim[p]=true;b7Play(p,'uw');B7.act[p].inn.classList.add('b7shy')}
+      for(const p of [a,r]){const h=b7Head(p);b7Pop(h.x,h.y,'😳','b7emo',1500)}
+      b7Pop(mid.x,mid.y-sz*.75,'<b>אופס… הבגדים התחלפו 🙈</b>','b7think',2000);await b7wait(1700);
+      b7Pop(mid.x,mid.y,'💨','b7cloud',900);await b7wait(350);for(const p of [a,r]){B7.act[p].inn.classList.remove('b7shy');b7Idle(p)}
+      await b7wait(300);return}
     b7Pop(mid.x,mid.y-sz*.6,'<b>רגע… של מי החולצה הזאת? 🙈</b>','b7think',1800);await b7wait(900);
     const ax2=A.x;b7Pos(a,R.x,R.y);b7Pos(r,ax2,R.y);return}
   if(g==='wave'){const h=b7Head(a);b7Pop(h.x,h.y,'👋','b7emo',1200);await lean(A.inn,dir*6,600);const hr=b7Head(r);b7Pop(hr.x,hr.y,'👋😄','b7emo',1200);await b7wait(500);return}
@@ -3018,7 +3061,7 @@ async function b7RunGag(kind,mover,seed){if(banim()!=='full'||(typeof MP!=='unde
   const skip=new Promise(r=>{B7.skip=r});const tap=()=>B7.skip&&B7.skip();setTimeout(()=>document.addEventListener('pointerdown',tap,{once:true}),50);
   await Promise.race([b7Gag(g,mover,o).catch(()=>{}),skip,b7wait(6000)]);
   document.removeEventListener('pointerdown',tap);B7.skip=null;document.documentElement.classList.remove('b7gag');
-  for(const p of [0,1]){const a=B7.act[p];a.el.style.opacity='';a.inn.getAnimations&&a.inn.getAnimations().forEach(x=>x.cancel());b7Idle(p)}
+  for(const p of [0,1]){const a=B7.act[p];a.el.style.opacity='';a.flip=false;a.inn.classList.remove('b7shy');a.inn.getAnimations&&a.inn.getAnimations().forEach(x=>x.cancel());b7Idle(p)}
   if(B7.bump){shown[B7.bump.q]=S.pos[B7.bump.q];B7.bump=null}
   B7.anim[0]=B7.anim[1]=false;B7.count=(B7.count||0)+1;b7Sync()}
 /* butt-bump rule (couple board, approved by Liron 27/11): the bumped player really moves exactly one square forward.
@@ -3076,6 +3119,16 @@ function tvGear(){const s=$('sParty');if(!s)return;const bar=s.querySelector('.b
   const g=document.createElement('button');g.id='tvGear';g.className='btn2 tvGear';g.type='button';g.textContent='⚙️';g.setAttribute('aria-label','ניהול המשחק');g.setAttribute('aria-expanded','false');
   g.onclick=()=>{const o=!bar.classList.contains('tvOpen');bar.classList.toggle('tvOpen',o);g.setAttribute('aria-expanded',String(o))};bar.parentNode.insertBefore(g,bar)}
 tvGear();
+
+/* ===== hotfix 27/11 (expert review P1#4): the 🛑 אדום button never covers the roll button or the board.
+   On phone/desktop it sits in the page flow at the end of the game screen; while a card/sheet is open it floats
+   (the modal already reserves room for it) so it is always reachable. On the TV layout it stays in the empty bottom-left corner. */
+function placeSafe(id){const b=$('safe');if(!b)return;const scr=id&&$(id);const tv=document.body.classList.contains('tv');
+  if(!tv&&scr&&(id==='sGame'||id==='sParty')){let slot=scr.querySelector(':scope > .safeSlot');if(!slot){slot=document.createElement('div');slot.className='safeSlot';scr.appendChild(slot)}
+    if(b.parentNode!==slot)slot.appendChild(b);b.classList.add('inl')}
+  else{if(b.parentNode!==document.body)document.body.appendChild(b);b.classList.remove('inl')}}
+const _hfShow=show;show=function(id){_hfShow.apply(this,arguments);try{placeSafe(id)}catch(e){}};
+const _hfTV=setTV;setTV=function(){_hfTV.apply(this,arguments);try{const s=document.querySelector('.screen.on');placeSafe(s&&s.id)}catch(e){}};
 
 </script>
 </body>
